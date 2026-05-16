@@ -37,3 +37,40 @@ def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     a = get_settings()
     b = get_settings()
     assert a is b
+
+
+def test_llm_keys_optional_at_boot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Phase 1 keys are None when absent — services that don't need them still boot."""
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "a")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "b")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.gemini_api_key is None
+    assert settings.groq_api_key is None
+    assert settings.langsmith_api_key is None
+    assert settings.gemini_model == "gemini-2.5-flash"
+    assert settings.groq_model == "llama-3.3-70b-versatile"
+
+
+def test_llm_keys_loaded_as_secretstr(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When present, LLM keys are SecretStr and don't leak in repr."""
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "a")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "b")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-very-secret-gemini-key")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-very-secret-groq-key")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "ls-very-secret-langsmith-key")
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.gemini_api_key is not None
+    assert settings.gemini_api_key.get_secret_value() == "AIza-very-secret-gemini-key"
+    assert "AIza-very-secret" not in repr(settings)
+    assert "gsk-very-secret" not in repr(settings)
+    assert "ls-very-secret" not in repr(settings)
+
+
+def test_tz_default_is_jerusalem(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "a")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "b")
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.tz == "Asia/Jerusalem"

@@ -1,4 +1,4 @@
-.PHONY: help up down logs restart prod-up prod-down test lint format typecheck register-webhook
+.PHONY: help up down logs restart prod-up prod-down test lint format typecheck migrate migration register-webhook
 
 COMPOSE_DEV  := docker compose
 COMPOSE_PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml
@@ -37,6 +37,13 @@ format:  ## ruff format
 
 typecheck:  ## mypy strict
 	mypy src
+
+migrate:  ## apply Alembic migrations to the configured Postgres
+	alembic upgrade head
+
+migration:  ## create a new revision: make migration MSG="describe me"
+	@test -n "$(MSG)" || (echo 'usage: make migration MSG="describe me"' && exit 1)
+	alembic revision --autogenerate -m "$(MSG)"
 
 register-webhook:  ## set Telegram webhook (reads .env)
 	@./scripts/register_webhook.sh

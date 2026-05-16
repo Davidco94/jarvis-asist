@@ -9,7 +9,7 @@
 | Phase | State | Started | Closed |
 |-------|-------|---------|--------|
 | **Phase 0** — Foundation Infrastructure | 🟢 Deployed; E2E verified on prod | 2026-04-29 | 2026-04-30 |
-| Phase 1 — Calendar Agent | 🟡 Decisions locked (OAuth mode = weekly re-auth; LLM = Gemini 2.5 Flash free) — spec revised, ready to slice | 2026-05-17 | — |
+| Phase 1 — Calendar Agent | 🟡 Slice 1/6 complete (foundation: settings, datetime, tool registry, LLMRouter skeleton, prompt loader, DB migrations) | 2026-05-17 | — |
 | Phase 2 — Memory Layer | ⚪ Not started | — | — |
 | Phase 3 — Email Agent | ⚪ Not started | — | — |
 | Phase 4+ | ⚪ Not started | — | — |
@@ -155,6 +155,20 @@ prompts/                              # Phase 1+
 ---
 
 ## Changelog
+
+### 2026-05-17 — Phase 1 Slice 1 closed (foundation)
+
+Internal-only changes; no operator-visible behavior. Sets up everything Slice 2 needs to wire the agent loop.
+
+- **Settings:** new `GEMINI_API_KEY`, `GEMINI_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL`, `LANGSMITH_API_KEY`, `TZ`, `ACTIVE_SYSTEM_PROMPT` — all optional at boot so Phase 0 services keep working without them. LLM keys are `SecretStr | None`; downstream code fails fast at first use.
+- **Datetime helpers** (`core/datetime.py`, US-1.11): `now_utc`, `now_local`, `to_local`, `to_utc`, `format_for_prompt`. Reject naive datetimes. 13 tests including all four Israel DST boundary transitions (2026-03-27 spring, 2026-10-25 fall).
+- **Tool registry** (`tools/base.py`, US-1.4): `BaseTool` ABC + `ToolDefinition` dataclass + module-level singleton with `register()`/`get()`/`list_all()`/`list_for_llm()`. JSON-schema emission in OpenAI/Gemini shape (Anthropic adapter is a shim in LLMRouter when needed). 8 tests.
+- **LLMRouter skeleton** (`agents/llm_router.py`, ADR-005 + US-1.5): `Provider`, `RoutingDecision`, `detect_language`, `route`, `LLMRouter`. Hebrew always → Gemini; trivial English → Groq; `complexity_hint='high'` raises `NotImplementedError` (reserved escalation lane). `call()` raises `NotImplementedError` — Slice 2 wires `google-genai` + `groq` SDKs. 11 tests covering all routing branches.
+- **Prompt loader** (`core/prompts.py` + `prompts/system_v1.md`, US-X.6): `load()` reads raw, `render()` substitutes `{{CURRENT_DATETIME}}` with the operator's current local time + accepts kwargs for additional placeholders. Active prompt selected via `ACTIVE_SYSTEM_PROMPT` env (rollback = swap env). System v1 covers identity, language policy, action-over-chat, date resolution, scope, safety. 7 tests.
+- **DB migrations** (US-X.8): Alembic initialized; async env; initial revision `0001_phase_1_initial` creates `oauth_credentials`, `messages` (indexed for archival), and `audit_log` (declaratively `PARTITION BY RANGE (timestamp)` with 12 monthly partitions pre-created 2026-05 .. 2027-04). Composite PK `(id, timestamp)` since PG requires the partition key in every unique constraint. Verified end-to-end against a temp `pgvector/pgvector:pg16` container: upgrade + insert (lands in correct partition) + downgrade all clean. `make migrate` / `make migration MSG="..."` added.
+- **SQLAlchemy models** (`db/base.py`, `db/session.py`, `db/models/{audit,oauth,messages}.py`): declarative `Base` with naming convention; async engine + `session_scope` context manager.
+
+**Green gate:** ruff clean (46 files), mypy --strict clean (32 source files, up from 23), 73 unit tests pass (up from 28; +45).
 
 ### 2026-05-17 — Phase 1 unblocked: OAuth + LLM decisions locked, spec revised
 
