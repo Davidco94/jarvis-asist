@@ -74,3 +74,14 @@ def test_tz_default_is_jerusalem(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "b")
     settings = Settings()  # type: ignore[call-arg]
     assert settings.tz == "Asia/Jerusalem"
+
+
+def test_fernet_key_optional_and_not_logged(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FERNET_KEY is optional at boot (Slice 1) but doesn't leak in repr when present."""
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "a")
+    monkeypatch.setenv("TELEGRAM_WEBHOOK_SECRET", "b")
+    monkeypatch.setenv("FERNET_KEY", "very-secret-fernet-payload")
+    settings = Settings()  # type: ignore[call-arg]
+    assert settings.fernet_key is not None
+    assert settings.fernet_key.get_secret_value() == "very-secret-fernet-payload"
+    assert "very-secret-fernet-payload" not in repr(settings)

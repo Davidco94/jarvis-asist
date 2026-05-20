@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     groq_model: str = "llama-3.3-70b-versatile"
     langsmith_api_key: SecretStr | None = None  # absent = no tracing, no error
 
+    # ── Secrets (Phase 1+) ─────────────────────────────────────────────────
+    # Fernet symmetric key for OAuth refresh-token encryption at rest (US-1.3).
+    # Generate once:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Loss of this key = unrecoverable OAuth tokens (re-auth recovers the system).
+    fernet_key: SecretStr | None = None
+
     # ── Prompts (Phase 1+, US-X.6) ─────────────────────────────────────────
     active_system_prompt: str = "system_v1"  # filename stem under prompts/; rollback = swap env var
 
