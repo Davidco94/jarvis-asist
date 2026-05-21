@@ -19,6 +19,11 @@ COPY src ./src
 
 RUN uv pip install --system --no-cache-dir -e .
 
+# Alembic config + migrations (kept after deps install so editing a migration
+# doesn't invalidate the dep layer).
+COPY alembic.ini ./
+COPY migrations ./migrations
+
 # Non-root user for runtime
 RUN useradd --create-home --shell /bin/bash app \
     && chown -R app:app /app

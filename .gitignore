@@ -26,6 +26,7 @@ env/
 .env.local
 .env.production
 !.env.example
+credentials/
 
 # Editor
 .idea/
@@ -38,3 +39,4 @@ env/
 
 # uv
 uv.lock
+docker-compose.override.yml
