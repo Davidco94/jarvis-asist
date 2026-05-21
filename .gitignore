@@ -28,6 +28,9 @@ env/
 !.env.example
 credentials/
 
+# Claude Code harness — worktree dirs created when spawning sub-agents
+.claude/worktrees/
+
 # Editor
 .idea/
 .vscode/
