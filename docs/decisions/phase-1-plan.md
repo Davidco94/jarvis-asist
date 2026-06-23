@@ -38,7 +38,7 @@
 - `tools/calendar/list_events.py` (**US-1.6**): `list_calendar_events` tool. Returns events in `Asia/Jerusalem`. Read-only — no idempotency wrapper needed.
 - `agents/graph.py` + `agents/nodes.py` (**US-1.5**): LangGraph with `load_context → agent ⇄ tool_executor → respond → END`. Gemini Flash via `google-genai` SDK, non-streaming, system+tools prompt-cached. Postgres checkpointer.
 - `workers/tasks.py` extension: existing echo path is removed; non-slash messages now invoke the agent.
-- `core/audit.py` (**US-1.13 partial**): append-only writer; logs every tool execution regardless of outcome.
+- `db/audit.py` (**US-1.13 partial**): append-only writer; logs every tool execution regardless of outcome. (Lives in `db/`, not `core/` as earlier drafts said — a writer must import `db/session.py` + `db/models/audit.py`, which would violate the "`core/` imports nothing from the project" rule. Matches `ARCHITECTURE.md`, which places audit under `db/`. Operator-approved 2026-06-23.)
 - `integrations/langsmith.py` (**US-1.15**): graceful — if `LANGSMITH_API_KEY` absent, no tracing, no error.
 - `core/llm_budget.py` (**US-1.16 partial**): per-conversation 30K-token cap; Redis-backed daily RPD counter for Gemini with alert at 80%, pause at 96%.
 

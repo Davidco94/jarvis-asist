@@ -12,8 +12,50 @@
 | Last closed slice | **Slice 1 — Foundation** (closed 2026-05-21) |
 | Next slice | **Slice 2 — First working agent (read-only calendar)** |
 | Local dev stack | ✅ all 4 containers healthy (api, worker, postgres, redis) |
-| Last session date | 2026-05-21 |
-| Local main branch state | 2 commits ahead of `origin/main`, 2 uncommitted file changes |
+| Last session date | 2026-06-23 |
+| Working tree | clean; `origin/main` == local; no open PRs / no other branches |
+
+## Slice 2 — in progress
+
+> Started 2026-06-23. This session lands only the **isolated, no-operator-input leaf modules**
+> of Slice 2 — the parts that don't touch the hot path and need no live stack / OAuth. The
+> risk-first core (LangGraph graph, Google Calendar tool, `workers/tasks.py` rewire) and the two
+> open-question spikes are deferred to a dedicated session with `make up` + operator inputs.
+
+**Landed this increment:**
+- `db/audit.py` (**US-1.13 partial**) — append-only `write_audit_log(...)` over the existing
+  `AuditLog` model. Best-effort: a DB error is logged and swallowed, never breaks the caller.
+  (Placed in `db/`, not `core/` — see decision in `phase-1-plan.md §Slice 2`.)
+- `integrations/langsmith.py` (**US-1.15**) — `configure_tracing()`: sets the current `LANGSMITH_*`
+  env vars when a key is present, clean no-op (returns `False`) when absent. Never raises. Sets env
+  vars only — does **not** import the `langsmith` SDK (that arrives with `langgraph` in the graph
+  slice), so no new dependency was added.
+
+**TDD test list (this increment):**
+```
+[x] unit  test_write_audit_log_inserts_row
+[x] unit  test_write_audit_log_each_status (success|failure|cancelled|pending)
+[x] unit  test_write_audit_log_optional_fields_default_none
+[x] unit  test_write_audit_log_swallows_db_error
+[x] unit  test_langsmith_disabled_when_no_key
+[x] unit  test_langsmith_enabled_when_key_present
+[x] unit  test_langsmith_respects_existing_project
+[x] unit  test_langsmith_never_raises
+[ ] (gated) integration test_audit_real_insert — deferred until the dev stack is up this session
+```
+All unit tests green: **85 passed**; ruff + ruff-format clean; mypy `--strict` clean (34 files).
+
+**Context7 research notes:** Attempted for `langsmith` (env-var names) but the Context7 MCP call was
+blocked by the approval gate in this autonomous session. Proceeded with established names
+(`LANGSMITH_TRACING` / `LANGSMITH_API_KEY` / `LANGSMITH_PROJECT`, which superseded `LANGCHAIN_*`).
+**Re-verify against LangSmith docs when wiring the graph** if traces don't appear.
+
+**Carried forward to the Slice 2 "core" session:**
+- Spike: `langgraph-checkpoint-postgres` async compatibility with the SQLAlchemy 2.0 async session.
+- Spike: confirm system+tools prompt crosses Gemini's ~1K-token implicit-cache threshold.
+- The LangGraph graph (`agents/graph.py`/`nodes.py`), `integrations/google_calendar.py`,
+  `scripts/authorize_google.py`, `tools/calendar/list_events.py`, the `workers/tasks.py` rewire,
+  and `core/llm_budget.py`.
 
 ## Slice log
 
@@ -56,24 +98,8 @@ Notes specific to this dev machine. Reset when moving to a fresh machine.
 
 ## Pending work (carry into Slice 2)
 
-**Uncommitted file changes on local main:**
-
-```
- M .gitignore          # adds credentials/ + docker-compose.override.yml
- M docker/Dockerfile   # adds COPY alembic.ini + COPY migrations
-```
-
-**Unpushed commits on local main (2):**
-- `b2c0f23` docs: add llm-architecture skill for refactoring guidance
-- `17d9398` docs: add architecture-charter skill with Adopt/Reject/Defer decisions
-
-**Recommended before starting Slice 2** — clean the working tree:
-
-```bash
-git add .gitignore docker/Dockerfile
-git commit -m "fix: copy alembic.ini + migrations into Docker image; gitignore credentials/ + compose override"
-git push
-```
+**Tree state:** clean as of 2026-06-23 — the Dockerfile/.gitignore changes and the two docs
+commits noted in earlier sessions are all committed and pushed. Nothing tracked-and-dirty.
 
 **Open questions to validate during Slice 2** (per phase-1-plan.md §Risks):
 1. **`langgraph-checkpoint-postgres`** — confirm healthy + async-compatible with SQLAlchemy 2.0 async session. Spike before committing to the design.
